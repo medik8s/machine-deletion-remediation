@@ -121,7 +121,11 @@ func main() {
 	}
 
 	if isOpenShift {
-		tlsConfig, unsupported := openshifttls.NewTLSConfigFromProfile(tlsProfile)
+		tlsConfig, unsupported, err := openshifttls.NewTLSConfigFromProfile(tlsProfile)
+		if err != nil {
+			setupLog.Error(err, "failed to build TLS config")
+			os.Exit(1)
+		}
 		if len(unsupported) > 0 {
 			setupLog.Info("Unsupported TLS ciphers ignored", "ciphers", unsupported)
 		}

@@ -27,8 +27,6 @@ import (
 
 	"go.uber.org/zap/zapcore"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/meta"
 	pkgruntime "k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -46,10 +44,10 @@ import (
 	configv1 "github.com/openshift/api/config/v1"
 	machinev1 "github.com/openshift/api/machine/v1"
 	machinev1beta1 "github.com/openshift/api/machine/v1beta1"
-	openshifttls "github.com/openshift/controller-runtime-common/pkg/tls"
 
 	appv1alpha1 "github.com/medik8s/machine-deletion-remediation/v5/api/v1alpha1"
 	"github.com/medik8s/machine-deletion-remediation/v5/internal/controller"
+	"github.com/medik8s/machine-deletion-remediation/v5/internal/tlspolicy"
 	"github.com/medik8s/machine-deletion-remediation/v5/version"
 	//+kubebuilder:scaffold:imports
 )
@@ -106,26 +104,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	isOpenShift := true
 	fetchCtx, fetchCancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer fetchCancel()
-	tlsProfile, err := openshifttls.FetchAPIServerTLSProfile(fetchCtx, setupClient)
+	policy, err := tlspolicy.Load(fetchCtx, setupClient)
+	fetchCancel()
 	if err != nil {
-		if meta.IsNoMatchError(err) || apierrors.IsNotFound(err) {
-			setupLog.Info("Not on OpenShift, using default TLS settings")
-			isOpenShift = false
-		} else {
-			setupLog.Error(err, "failed to fetch TLS profile")
-			os.Exit(1)
-		}
+		setupLog.Error(err, "unable to load TLS policy")
+		os.Exit(1)
 	}
-
-	if isOpenShift {
-		tlsConfig, unsupported := openshifttls.NewTLSConfigFromProfile(tlsProfile)
-		if len(unsupported) > 0 {
-			setupLog.Info("Unsupported TLS ciphers ignored", "ciphers", unsupported)
-		}
-		tlsOpts = append(tlsOpts, tlsConfig)
+	if policy != nil {
+		tlsOpts = append(tlsOpts, policy.Configure)
 	}
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
@@ -156,20 +143,11 @@ func main() {
 	}
 	//+kubebuilder:scaffold:builder
 
-	ctx, cancel := context.WithCancel(ctrl.SetupSignalHandler())
-	defer cancel()
+	ctx := ctrl.SetupSignalHandler()
 
-	if isOpenShift {
-		watcher := &openshifttls.SecurityProfileWatcher{
-			Client:                mgr.GetClient(),
-			InitialTLSProfileSpec: tlsProfile,
-			OnProfileChange: func(_ context.Context, _, _ configv1.TLSProfileSpec) {
-				setupLog.Info("TLS profile changed, restarting")
-				cancel()
-			},
-		}
-		if err := watcher.SetupWithManager(mgr); err != nil {
-			setupLog.Error(err, "unable to set up TLS profile watcher")
+	if policy != nil {
+		if err := policy.Watch(mgr); err != nil {
+			setupLog.Error(err, "unable to watch TLS policy")
 			os.Exit(1)
 		}
 	}

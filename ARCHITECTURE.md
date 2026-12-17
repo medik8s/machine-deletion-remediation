@@ -19,7 +19,7 @@ This document explains **how the MDR operator runs**: **`MachineDeletionRemediat
 The process builds a **controller-runtime** **Manager** with:
 
 - **Scheme:** core Kubernetes + **`api/v1alpha1`** + **`machine.openshift.io`** **v1** and **v1beta1** (**Machine**, **MachineSet**, **ControlPlaneMachineSet**)
-- **OpenShift TLS profile:** at startup, **`openshifttls.FetchAPIServerTLSProfile`** probes for the OpenShift `APIServer` config; if absent (non-OpenShift, e.g. `NoMatch`/`NotFound`), falls back to default Go TLS settings. When present, the profile's cipher/version settings feed the metrics server's TLS options, and a **`SecurityProfileWatcher`** runnable is added that **cancels the manager context** (process restart) if the profile changes at runtime.
+- **OpenShift TLS profile:** On OpenShift each replica watches the cluster TLS profile and adherence settings. New metrics connections use the effective policy without a process restart.
 - **Metrics:** bind **`:8443`**, **secured** (`SecureServing: true`, `FilterProvider: filters.WithAuthenticationAndAuthorization` — Kubernetes bearer-token authn/authz), same pattern used by sibling medik8s operators; **HTTP/2** is unconditionally disabled on the metrics server's TLS config (**CVE hardening**, hardcoded — no `--enable-http2` flag here)
 - **Health / readiness:** **`:8081`** (**`healthz`**, **`readyz`** — ping checks)
 - **Leader election:** **`--leader-elect`** flag (default **false** in code); **`LeaderElectionID`** is **`285d4098.example.com`** in **`cmd/main.go`** — **verify** the **ClusterServiceVersion** / deployment for what runs in production (FAR-style drift is possible)

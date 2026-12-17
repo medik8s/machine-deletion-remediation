@@ -194,7 +194,7 @@ test: test-no-verify-changes verify-no-changes ## Run tests and verify no change
 .PHONY: test-no-verify-changes
 test-no-verify-changes: go-verify manifests generate fmt vet test-imports envtest ## Generate and format code, run tests, generate manifests and bundle
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path --bin-dir $(PROJECT_DIR)/testbin)" \
-	go test ./internal/controller/... -coverprofile cover.out ${TEST_OPS}
+	go test ./internal/tlspolicy/... ./internal/controller/... -coverprofile cover.out ${TEST_OPS}
 
 .PHONY: e2e-test
 e2e-test: ## Run end to end tests against an already deployed operator

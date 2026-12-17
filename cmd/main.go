@@ -145,16 +145,25 @@ func main() {
 		os.Exit(1)
 	}
 
+	// The trusted-namespace boundary (CVE-2026-133354): see boundary_setup.go.
+	// MDR has no admission webhook; the controller-side Gate is the
+	// enforcement of record (and the only enforcement layer).
+	boundaryTrust, boundaryGate := setupBoundary(mgr)
+
 	if err = (&controller.MachineDeletionRemediationReconciler{
 		Client:   mgr.GetClient(),
 		Log:      ctrl.Log.WithName("controller").WithName("MachineDeletionRemediation"),
 		Scheme:   mgr.GetScheme(),
 		Recorder: mgr.GetEventRecorderFor("MachineDeletionRemediation"),
+		Gate:     boundaryGate,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "MachineDeletionRemediation")
 		os.Exit(1)
 	}
 	//+kubebuilder:scaffold:builder
+
+	// Report objects that the boundary is about to start ignoring.
+	runBoundaryPreflight(mgr, boundaryTrust)
 
 	ctx, cancel := context.WithCancel(ctrl.SetupSignalHandler())
 	defer cancel()

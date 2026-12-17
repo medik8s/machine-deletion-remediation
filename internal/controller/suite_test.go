@@ -22,6 +22,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/medik8s/common/pkg/boundary"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
@@ -143,10 +144,25 @@ var _ = BeforeSuite(func() {
 
 	fakeRecorder = record.NewFakeRecorder(30)
 
+	// The trusted-namespace boundary mirrors a deployment on defaultNamespace:
+	// existing tests place CRs there, which is therefore trusted as the
+	// operator namespace. openshift-machine-api is trusted like in
+	// cmd/boundary_setup.go: MachineHealthCheck creates MDR CRs there.
+	boundaryTrust, err := boundary.NewTrust(defaultNamespace,
+		boundary.WithTrustedNamespaces(machineNamespace))
+	Expect(err).ToNot(HaveOccurred())
+	boundaryGate, err := boundary.NewGate(boundaryTrust,
+		boundary.WithClient(k8sClient),
+		boundary.WithRecorder(fakeRecorder),
+		boundary.WithKind("MachineDeletionRemediation"),
+	)
+	Expect(err).ToNot(HaveOccurred())
+
 	err = (&MachineDeletionRemediationReconciler{
 		Client:   &cclient,
 		Log:      ctrl.Log.WithName("controllers").WithName("machine-deletion-controller"),
 		Recorder: fakeRecorder,
+		Gate:     boundaryGate,
 	}).SetupWithManager(k8sManager)
 	Expect(err).ToNot(HaveOccurred())
 

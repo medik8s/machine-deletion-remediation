@@ -24,6 +24,7 @@ import (
 
 	"github.com/go-logr/logr"
 	commonannotations "github.com/medik8s/common/pkg/annotations"
+	"github.com/medik8s/common/pkg/boundary"
 	commonconditions "github.com/medik8s/common/pkg/conditions"
 	commonevents "github.com/medik8s/common/pkg/events"
 	"github.com/pkg/errors"
@@ -93,11 +94,20 @@ type MachineDeletionRemediationReconciler struct {
 	Log      logr.Logger
 	Scheme   *runtime.Scheme
 	Recorder record.EventRecorder
+	// Gate enforces the trusted-namespace boundary (CVE-2026-133354):
+	// MachineDeletionRemediation CRs outside the trusted namespaces (the
+	// operator's own namespace plus the openshift-workload-availability
+	// prefix) are ignored before any side effect - most importantly before
+	// the Machine lookup and deletion the CR name drives. It is required;
+	// the GatedReconciler installed by SetupWithManager fails closed if it
+	// is not wired.
+	Gate *boundary.Gate
 }
 
 //+kubebuilder:rbac:groups=machine-deletion-remediation.medik8s.io,resources=machinedeletionremediations,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=machine-deletion-remediation.medik8s.io,resources=machinedeletionremediations/status,verbs=get;update;patch
 //+kubebuilder:rbac:groups=machine-deletion-remediation.medik8s.io,resources=machinedeletionremediations/finalizers,verbs=update
+//+kubebuilder:rbac:groups=core,resources=events,verbs=create;patch
 //+kubebuilder:rbac:groups=machine.openshift.io,resources=machines,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=machine.openshift.io,resources=machinesets,verbs=get;list;watch
 //+kubebuilder:rbac:groups=machine.openshift.io,resources=controlplanemachinesets,verbs=get;list;watch
@@ -285,11 +295,18 @@ func hasControllerOwner(machine *machinev1beta1.Machine) bool {
 	return false
 }
 
-// SetupWithManager sets up the controller with the Manager.
+// SetupWithManager sets up the controller with the Manager. The reconciler is
+// wrapped in a GatedReconciler so the trusted-namespace boundary runs before
+// any side effect while Reconcile itself stays unmodified (see
+// gated_reconciler.go for why that matters for backports).
 func (r *MachineDeletionRemediationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.MachineDeletionRemediation{}).
-		Complete(r)
+		Complete(&GatedReconciler{
+			Gate:   r.Gate,
+			Reader: r.Client,
+			Next:   r,
+		})
 }
 
 func (r *MachineDeletionRemediationReconciler) getRemediation(ctx context.Context, req ctrl.Request) (*v1alpha1.MachineDeletionRemediation, error) {

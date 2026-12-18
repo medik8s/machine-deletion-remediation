@@ -154,6 +154,15 @@ func main() {
 		setupLog.Error(err, "unable to create controller", "controller", "MachineDeletionRemediation")
 		os.Exit(1)
 	}
+
+	// Trusted-namespace boundary webhook (CVE-2026-133354 / RHSB-2026-022):
+	// rejects MachineDeletionRemediation creates and updates outside the
+	// trusted namespaces at admission time.
+	if err := appv1alpha1.SetupMDRWebhookWithManager(mgr); err != nil {
+		setupLog.Error(err, "unable to create webhook", "webhook", "MachineDeletionRemediation")
+		os.Exit(1)
+	}
+
 	//+kubebuilder:scaffold:builder
 
 	ctx, cancel := context.WithCancel(ctrl.SetupSignalHandler())

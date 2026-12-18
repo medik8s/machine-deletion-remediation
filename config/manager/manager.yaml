@@ -31,6 +31,14 @@ spec:
         - --leader-elect
         image: controller:latest
         name: manager
+        # The trusted-namespace boundary (CVE-2026-133354) resolves the
+        # operator's own namespace from this env var; without it, every
+        # namespace is rejected (fail closed).
+        env:
+          - name: DEPLOYMENT_NAMESPACE
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.namespace
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true

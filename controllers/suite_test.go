@@ -142,6 +142,7 @@ var _ = BeforeSuite(func() {
 	cclient = customClient{Client: k8sClient}
 
 	fakeRecorder = record.NewFakeRecorder(30)
+	GinkgoT().Setenv("DEPLOYMENT_NAMESPACE", defaultNamespace)
 
 	err = (&MachineDeletionRemediationReconciler{
 		Client:   &cclient,
@@ -149,7 +150,6 @@ var _ = BeforeSuite(func() {
 		Recorder: fakeRecorder,
 	}).SetupWithManager(k8sManager)
 	Expect(err).ToNot(HaveOccurred())
-
 	go func() {
 		defer GinkgoRecover()
 		ctx, cancel = context.WithCancel(ctrl.SetupSignalHandler())

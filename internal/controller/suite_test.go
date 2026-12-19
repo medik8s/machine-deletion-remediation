@@ -142,6 +142,7 @@ var _ = BeforeSuite(func() {
 	cclient = customClient{Client: k8sClient}
 
 	fakeRecorder = record.NewFakeRecorder(30)
+	GinkgoT().Setenv("DEPLOYMENT_NAMESPACE", defaultNamespace)
 
 	err = (&MachineDeletionRemediationReconciler{
 		Client:   &cclient,

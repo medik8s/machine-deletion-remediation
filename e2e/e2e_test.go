@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -23,12 +24,18 @@ import (
 	"github.com/medik8s/machine-deletion-remediation/api/v1alpha1"
 )
 
+var machineDeletionRemediationNamespace = func() string {
+	if namespace := os.Getenv("OPERATOR_NS"); namespace != "" {
+		return namespace
+	}
+	return "openshift-operators"
+}()
+
 const (
-	machineDeletionRemediationNamespace = "openshift-operators"
-	machineAnnotationOpenshift          = "machine.openshift.io/machine"
-	machineAPIVersion                   = "machine.openshift.io/v1beta1"
-	machineKind                         = "Machine"
-	workerLabelName                     = "node-role.kubernetes.io/worker"
+	machineAnnotationOpenshift = "machine.openshift.io/machine"
+	machineAPIVersion          = "machine.openshift.io/v1beta1"
+	machineKind                = "Machine"
+	workerLabelName            = "node-role.kubernetes.io/worker"
 )
 
 const (
@@ -89,7 +96,21 @@ var _ = Describe("E2E tests", func() {
 				}, "5m", "10s").Should(BeTrue())
 
 				By("checking the Status condition Processing is still True after machine deletion")
-				verifyConditionMatches(commonconditions.ProcessingType, metav1.ConditionTrue)
+				// On OCP 4.18/4.20 the node outlives its Machine, so the nodes-count
+				// restoration check completes right after Machine deletion and the
+				// controller legitimately finishes remediation (Processing=False,
+				// Succeeded=True) before this assertion runs. Accept the finished
+				// state as well; a failed remediation still fails below.
+				Eventually(func() bool {
+					if err := k8sClient.Get(context.Background(), client.ObjectKeyFromObject(mdr), mdr); err != nil {
+						return false
+					}
+					if meta.IsStatusConditionPresentAndEqual(mdr.Status.Conditions, commonconditions.ProcessingType, metav1.ConditionTrue) {
+						return true
+					}
+					return meta.IsStatusConditionPresentAndEqual(mdr.Status.Conditions, commonconditions.ProcessingType, metav1.ConditionFalse) &&
+						meta.IsStatusConditionPresentAndEqual(mdr.Status.Conditions, commonconditions.SucceededType, metav1.ConditionTrue)
+				}, "60s", "1s").Should(BeTrue())
 
 				msg := fmt.Sprintf("checking the Status condition PermanentNodeDeletionExpected to be False on platform BareMetal, True otherwise (this platform is %s)", platform)
 				By(msg)

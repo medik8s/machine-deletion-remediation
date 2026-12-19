@@ -3,6 +3,7 @@ package e2e
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -23,12 +24,18 @@ import (
 	"github.com/medik8s/machine-deletion-remediation/api/v1alpha1"
 )
 
+var machineDeletionRemediationNamespace = func() string {
+	if namespace := os.Getenv("OPERATOR_NS"); namespace != "" {
+		return namespace
+	}
+	return "openshift-operators"
+}()
+
 const (
-	machineDeletionRemediationNamespace = "openshift-operators"
-	machineAnnotationOpenshift          = "machine.openshift.io/machine"
-	machineAPIVersion                   = "machine.openshift.io/v1beta1"
-	machineKind                         = "Machine"
-	workerLabelName                     = "node-role.kubernetes.io/worker"
+	machineAnnotationOpenshift = "machine.openshift.io/machine"
+	machineAPIVersion          = "machine.openshift.io/v1beta1"
+	machineKind                = "Machine"
+	workerLabelName            = "node-role.kubernetes.io/worker"
 )
 
 const (

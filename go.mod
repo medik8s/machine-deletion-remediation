@@ -4,10 +4,10 @@ go 1.24.4
 
 require (
 	github.com/go-logr/logr v1.4.3
-	github.com/medik8s/common v1.17.0
+	github.com/medik8s/common v1.19.0
 	github.com/onsi/ginkgo/v2 v2.26.0
 	github.com/onsi/gomega v1.38.2
-	github.com/openshift/api v0.0.0-20240124164020-e2ce40831f2e // release-4.16
+	github.com/openshift/api v0.0.0-20260107143020-50517c6f4bfd // release-4.16
 	github.com/pkg/errors v0.9.1
 	go.uber.org/zap v1.27.0
 	k8s.io/api v0.34.1

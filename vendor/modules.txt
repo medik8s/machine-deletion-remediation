@@ -80,9 +80,10 @@ github.com/json-iterator/go
 github.com/mailru/easyjson/buffer
 github.com/mailru/easyjson/jlexer
 github.com/mailru/easyjson/jwriter
-# github.com/medik8s/common v1.17.0
+# github.com/medik8s/common v1.19.0
 ## explicit; go 1.20
 github.com/medik8s/common/pkg/annotations
+github.com/medik8s/common/pkg/boundary
 github.com/medik8s/common/pkg/conditions
 github.com/medik8s/common/pkg/events
 # github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd
@@ -130,11 +131,13 @@ github.com/onsi/gomega/matchers/support/goraph/edge
 github.com/onsi/gomega/matchers/support/goraph/node
 github.com/onsi/gomega/matchers/support/goraph/util
 github.com/onsi/gomega/types
-# github.com/openshift/api v0.0.0-20240124164020-e2ce40831f2e
-## explicit; go 1.21
+# github.com/openshift/api v0.0.0-20260107143020-50517c6f4bfd
+## explicit; go 1.24.0
 github.com/openshift/api/config/v1
 github.com/openshift/api/machine/v1
+github.com/openshift/api/machine/v1/zz_generated.crd-manifests
 github.com/openshift/api/machine/v1beta1
+github.com/openshift/api/machine/v1beta1/zz_generated.crd-manifests
 # github.com/pkg/errors v0.9.1
 ## explicit
 github.com/pkg/errors

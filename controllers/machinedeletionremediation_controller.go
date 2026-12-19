@@ -19,11 +19,13 @@ package controllers
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/go-logr/logr"
 	commonannotations "github.com/medik8s/common/pkg/annotations"
+	"github.com/medik8s/common/pkg/boundary"
 	commonconditions "github.com/medik8s/common/pkg/conditions"
 	commonevents "github.com/medik8s/common/pkg/events"
 	"github.com/pkg/errors"
@@ -92,6 +94,7 @@ type MachineDeletionRemediationReconciler struct {
 	Log      logr.Logger
 	Scheme   *runtime.Scheme
 	Recorder record.EventRecorder
+	trust    *boundary.Trust
 }
 
 //+kubebuilder:rbac:groups=machine-deletion-remediation.medik8s.io,resources=machinedeletionremediations,verbs=get;list;watch;create;update;patch;delete
@@ -111,6 +114,11 @@ type MachineDeletionRemediationReconciler struct {
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.8.3/pkg/reconcile
 func (r *MachineDeletionRemediationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (finalResult ctrl.Result, finalErr error) {
+	if req.Namespace == "" || !r.trust.IsTrusted(req.Namespace) {
+		r.Log.Info("Ignoring MachineDeletionRemediation in untrusted namespace", "namespace", req.Namespace, "name", req.Name)
+		return ctrl.Result{}, nil
+	}
+
 	log := r.Log.WithValues("machinedeletionremediation", req.NamespacedName)
 
 	log.Info("reconciling...")
@@ -269,9 +277,19 @@ func hasControllerOwner(machine *machinev1beta1.Machine) bool {
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *MachineDeletionRemediationReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	trust, err := newNamespaceTrust(os.Getenv(boundary.DefaultOperatorNamespaceEnv))
+	if err != nil {
+		return err
+	}
+	r.trust = trust
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.MachineDeletionRemediation{}).
 		Complete(r)
+}
+
+func newNamespaceTrust(namespace string) (*boundary.Trust, error) {
+	// MachineHealthCheck creates remediation requests in openshift-machine-api.
+	return boundary.NewTrust(namespace, boundary.WithTrustedNamespaces("openshift-machine-api"))
 }
 
 func (r *MachineDeletionRemediationReconciler) getRemediation(ctx context.Context, req ctrl.Request) (*v1alpha1.MachineDeletionRemediation, error) {

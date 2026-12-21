@@ -114,7 +114,10 @@ type MachineDeletionRemediationReconciler struct {
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.8.3/pkg/reconcile
 func (r *MachineDeletionRemediationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (finalResult ctrl.Result, finalErr error) {
-	if req.Namespace == "" || !r.trust.IsTrusted(req.Namespace) {
+	// The empty-namespace and nil-trust terms are load-bearing:
+	// Trust.IsTrusted("") is true (the cluster-scoped rule), and a nil
+	// trust must fail closed instead of panicking.
+	if req.Namespace == "" || r.trust == nil || !r.trust.IsTrusted(req.Namespace) {
 		r.Log.Info("Ignoring MachineDeletionRemediation in untrusted namespace", "namespace", req.Namespace, "name", req.Name)
 		return ctrl.Result{}, nil
 	}

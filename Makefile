@@ -43,8 +43,9 @@ BLUE_ICON_PATH = "./config/assets/medik8s_blue_icon.png"
 # - use the VERSION as arg of the bundle target (e.g make bundle VERSION=0.0.2)
 # - use environment variables to overwrite this value (e.g export VERSION=0.0.2)
 DEFAULT_VERSION := 0.6.2
+DEFAULT_PREVIOUS_VERSION := 0.6.1
 VERSION ?= $(DEFAULT_VERSION)
-PREVIOUS_VERSION ?= $(DEFAULT_VERSION)
+PREVIOUS_VERSION ?= $(DEFAULT_PREVIOUS_VERSION)
 export VERSION
 
 # CHANNELS define the bundle channels used in the bundle.
@@ -100,6 +101,7 @@ BUNDLE_IMG ?= $(IMAGE_TAG_BASE)-operator-bundle:$(IMAGE_TAG)
 
 # Image URL to use all building/pushing image targets
 export IMG ?= $(IMAGE_TAG_BASE)-operator:$(IMAGE_TAG)
+BUNDLE_OPERATOR_IMG ?= $(if $(filter $(IMAGE_TAG_BASE)-operator:latest,$(IMG)),$(IMAGE_TAG_BASE)-operator:v$(VERSION),$(IMG))
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
 ifeq (,$(shell go env GOBIN))
@@ -301,10 +303,11 @@ endef
 ##@ Working with Bundle
 
 .PHONY: bundle
-bundle: manifests kustomize operator-sdk ## Generate bundle manifests and metadata, then validate generated files.
+bundle: verify-previous-version manifests kustomize operator-sdk ## Generate bundle manifests and metadata, then validate generated files.
 	$(OPERATOR_SDK) generate kustomize manifests -q
-	cd config/manager && $(KUSTOMIZE) edit set image controller=$(IMG)
+	cd config/manager && $(KUSTOMIZE) edit set image controller=$(BUNDLE_OPERATOR_IMG)
 	$(KUSTOMIZE) build config/manifests | $(OPERATOR_SDK) generate bundle -q --overwrite --version $(VERSION) $(BUNDLE_METADATA_OPTS)
+	sed -i.bak -e "s|containerImage: .*|containerImage: $(BUNDLE_OPERATOR_IMG)|" -e "s|replaces: .*|replaces: machine-deletion-remediation.v$(PREVIOUS_VERSION)|" ${CSV} && rm -f ${CSV}.bak
 	$(MAKE) bundle-validate
 
 ## Some addition to bundle creation in the bundle
@@ -314,7 +317,7 @@ export CSV="./bundle/manifests/$(OPERATOR_NAME).clusterserviceversion.yaml"
 
 .PHONY: bundle-update
 bundle-update: verify-previous-version ## Update CSV fields and validate the bundle directory
-	sed -r -i "s|containerImage: .*|containerImage: $(IMG)|;" ${CSV}
+	sed -r -i "s|containerImage: .*|containerImage: $(BUNDLE_OPERATOR_IMG)|;" ${CSV}
 	sed -r -i "s|createdAt: .*|createdAt: \"`date '+%Y-%m-%d %T'`\"|;" ${CSV}
 	sed -r -i "s|base64data:.*|base64data: ${ICON_BASE64}|;" ${CSV}
 	sed -r -i "s|replaces: .*|replaces: machine-deletion-remediation.v${PREVIOUS_VERSION}|;" ${CSV}
@@ -322,19 +325,17 @@ bundle-update: verify-previous-version ## Update CSV fields and validate the bun
 
 .PHONY: bundle-reset
 bundle-reset: ## Revert all version or build date related changes
-	VERSION=${DEFAULT_VERSION} IMG=$(IMAGE_TAG_BASE)-operator:latest; $(MAKE) manifests bundle
-	sed -r -i "s|containerImage: .*|containerImage: \"\"|;" ${CSV}
+	$(MAKE) bundle VERSION=$(DEFAULT_VERSION) PREVIOUS_VERSION=$(DEFAULT_PREVIOUS_VERSION) IMG=$(IMAGE_TAG_BASE)-operator:v$(DEFAULT_VERSION) BUNDLE_OPERATOR_IMG=$(IMAGE_TAG_BASE)-operator:v$(DEFAULT_VERSION)
 	sed -r -i "s|createdAt: .*|createdAt: \"\"|;" ${CSV}
 	sed -r -i "s|base64data:.*|base64data: base64EncodedIcon|;" ${CSV}
-	sed -r -i "s|replaces: .*|replaces: machine-deletion-remediation.v${DEFAULT_VERSION}|;" ${CSV}
 
 .PHONY: verify-previous-version
 verify-previous-version: ## Verifies that PREVIOUS_VERSION variable is set
-	@if [ $(VERSION) != $(DEFAULT_VERSION) ] && \
-		[ $(PREVIOUS_VERSION) == $(DEFAULT_VERSION) ]; then \
-  			echo "Error: PREVIOUS_VERSION must be set for the selected VERSION"; \
-    		exit 1; \
-    fi
+	@if [ -z "$(PREVIOUS_VERSION)" ] || [ "$(PREVIOUS_VERSION)" = "$(VERSION)" ] || \
+		{ [ "$(VERSION)" != "$(DEFAULT_VERSION)" ] && [ "$(origin PREVIOUS_VERSION)" = "file" ]; }; then \
+		echo "Error: PREVIOUS_VERSION must be explicit for non-default VERSION and differ from VERSION"; \
+		exit 1; \
+	fi
 
 .PHONY: bundle-community-okd
 bundle-community-okd: bundle ## Update displayName field in the bundle's CSV
@@ -362,7 +363,9 @@ bundle-validate: operator-sdk ## Validate the bundle directory with additional v
 	$(OPERATOR_SDK) bundle validate ./bundle --select-optional suite=operatorframework
 
 .PHONY: bundle-build
-bundle-build: bundle bundle-update ## Build the bundle image.
+bundle-build: ## Build the bundle image.
+	$(MAKE) bundle BUNDLE_OPERATOR_IMG=$(IMG)
+	$(MAKE) bundle-update BUNDLE_OPERATOR_IMG=$(IMG)
 	docker build -f bundle.Dockerfile -t $(BUNDLE_IMG) .
 
 .PHONY: bundle-push

@@ -5,7 +5,7 @@ metadata:
     alm-examples: '[]'
     capabilities: Basic Install
     categories: OpenShift Optional
-    containerImage: quay.io/medik8s/machine-deletion-remediation-operator:v5.8.0
+    containerImage: quay.io/medik8s/machine-deletion-remediation-operator:v5.9.0
     createdAt: ""
     description: Machine Deletion Remediation operator for reprovisioning unhealthy
       nodes using the Machine API.
@@ -105,5 +105,5 @@ spec:
   provider:
     name: Medik8s
     url: https://github.com/medik8s
-  replaces: machine-deletion-remediation.v0.7.1
-  version: 5.8.0
+  replaces: machine-deletion-remediation.v5.8.1
+  version: 5.9.0

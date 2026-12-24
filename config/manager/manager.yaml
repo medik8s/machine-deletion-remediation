@@ -32,8 +32,8 @@ spec:
         image: controller:latest
         name: manager
         # The trusted-namespace boundary (CVE-2026-133354) resolves the
-        # operator's own namespace from this env var; without it, every
-        # namespace is rejected (fail closed).
+        # operator's own namespace from this env var; without it the
+        # operator refuses to start (fail closed).
         env:
           - name: DEPLOYMENT_NAMESPACE
             valueFrom:

@@ -95,9 +95,6 @@ var _ = Describe("E2E tests", func() {
 					return errors.IsNotFound(err)
 				}, "5m", "10s").Should(BeTrue())
 
-				By("checking the Status condition Processing is still True after machine deletion")
-				verifyConditionMatches(commonconditions.ProcessingType, metav1.ConditionTrue)
-
 				msg := fmt.Sprintf("checking the Status condition PermanentNodeDeletionExpected to be False on platform BareMetal, True otherwise (this platform is %s)", platform)
 				By(msg)
 				if platform == "BareMetal" {

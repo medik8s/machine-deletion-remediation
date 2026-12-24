@@ -56,7 +56,7 @@ jobs:
           registry: quay.io
 
       - name: Build and push versioned CSV and images
-        run: VERSION=$VERSION PREVIOUS_VERSION=$PREVIOUS_VERSION make container-build container-push
+        run: make VERSION="$VERSION" PREVIOUS_VERSION="$PREVIOUS_VERSION" IMAGE_TAG="v$VERSION" container-build container-push
 
       - name: Create release with manifests
         # https://github.com/marketplace/actions/github-release-create-update-and-upload-assets
@@ -76,9 +76,9 @@ jobs:
 
             ### Images
 
-            * Operator: quay.io/medik8s/machine-deletion-remediation-operator:${{ inputs.version }}
-            * Bundle: quay.io/medik8s/machine-deletion-remediation-operator-bundle:${{ inputs.version }}
-            * Catalog aka Index: quay.io/medik8s/machine-deletion-remediation-operator-catalog:${{ inputs.version }}
+            * Operator: quay.io/medik8s/machine-deletion-remediation-operator:v${{ inputs.version }}
+            * Bundle: quay.io/medik8s/machine-deletion-remediation-operator-bundle:v${{ inputs.version }}
+            * Catalog aka Index: quay.io/medik8s/machine-deletion-remediation-operator-catalog:v${{ inputs.version }}
 
             ### Source code and OLM manifests
 
